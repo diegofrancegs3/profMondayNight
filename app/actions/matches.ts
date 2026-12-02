@@ -940,12 +940,6 @@ export async function getPlayerDetailedStatsFromTable(
   };
 }
 
-// ==========================================
-// FUNZIONI NON PIÙ RICHIAMATE [*] (IN ATTESA DI EVENTUALE RIMOZIONE)
-// ==========================================
-
-/*
-// [*] getActiveSeasonsList
 export async function getActiveSeasonsList() {
   const seasons = await sql`
     SELECT DISTINCT s.id, s.nome 
@@ -957,72 +951,6 @@ export async function getActiveSeasonsList() {
   return seasons as Stagione[];
 }
 
-// [*] getPlayerStats
-export async function getPlayerStats(giocatoreId: string, stagioneId?: string | null, filtroSquadra?: string) {
-  let partitaIds: string[] = [];
-
-  if (stagioneId) {
-    const partite = await sql`
-      SELECT id FROM partite 
-      WHERE stato = 'giocata' AND stagione_id = ${stagioneId}
-    `;
-    partitaIds = partite.map((p) => p.id);
-  } else {
-    const partite = await sql`
-      SELECT id FROM partite 
-      WHERE stato = 'giocata'
-    `;
-    partitaIds = partite.map((p) => p.id);
-  }
-
-  if (partitaIds.length === 0) {
-    return { gol: 0, assist: 0, presenze: 0 };
-  }
-
-  let matchPlayers;
-  if (filtroSquadra && filtroSquadra !== 'tutto') {
-    matchPlayers = await sql`
-      SELECT squadra 
-      FROM partite_giocatori 
-      WHERE giocatore_id = ${giocatoreId} 
-        AND partita_id = ANY(${partitaIds}) 
-        AND squadra = ${filtroSquadra}
-    `;
-  } else {
-    matchPlayers = await sql`
-      SELECT squadra 
-      FROM partite_giocatori 
-      WHERE giocatore_id = ${giocatoreId} 
-        AND partita_id = ANY(${partitaIds})
-    `;
-  }
-
-  const presenze = matchPlayers ? matchPlayers.length : 0;
-
-  const golEvents = await sql`
-    SELECT squadra FROM partita_eventi 
-    WHERE giocatore_id = ${giocatoreId} AND partita_id = ANY(${partitaIds}) AND (is_autogol IS NOT TRUE)
-  `;
-  const assistEvents = await sql`
-    SELECT squadra FROM partita_eventi 
-    WHERE assist_man_id = ${giocatoreId} AND partita_id = ANY(${partitaIds})
-  `;
-
-  let gol = 0;
-  let assist = 0;
-
-  if (filtroSquadra && filtroSquadra !== 'tutto') {
-    gol = golEvents.filter((e) => e.squadra === filtroSquadra).length;
-    assist = assistEvents.filter((e) => e.squadra === filtroSquadra).length;
-  } else {
-    gol = golEvents.length;
-    assist = assistEvents.length;
-  }
-
-  return { gol, assist, presenze };
-}
-
-// [*] refreshAllPersonalStats
 export async function refreshAllPersonalStats(): Promise<boolean> {
   const seasons = await sql`SELECT id FROM stagioni`;
   for (const s of seasons) {
@@ -1031,7 +959,6 @@ export async function refreshAllPersonalStats(): Promise<boolean> {
   return true;
 }
 
-// [*] getPersonalStatsFromTable
 export async function getPersonalStatsFromTable(
   giocatoreId: string,
   stagioneId?: string | null,
@@ -1102,5 +1029,75 @@ export async function getPersonalStatsFromTable(
     autogol: Number(r?.[autogolCol] ?? 0),
     presenze: Number(r?.[presenzeCol] ?? 0),
   };
+}
+
+// ==========================================
+// FUNZIONI NON PIÙ RICHIAMATE [*] (IN ATTESA DI EVENTUALE RIMOZIONE)
+// ==========================================
+
+/*
+// [*] getPlayerStats
+export async function getPlayerStats(giocatoreId: string, stagioneId?: string | null, filtroSquadra?: string) {
+  let partitaIds: string[] = [];
+
+  if (stagioneId) {
+    const partite = await sql`
+      SELECT id FROM partite 
+      WHERE stato = 'giocata' AND stagione_id = ${stagioneId}
+    `;
+    partitaIds = partite.map((p) => p.id);
+  } else {
+    const partite = await sql`
+      SELECT id FROM partite 
+      WHERE stato = 'giocata'
+    `;
+    partitaIds = partite.map((p) => p.id);
+  }
+
+  if (partitaIds.length === 0) {
+    return { gol: 0, assist: 0, presenze: 0 };
+  }
+
+  let matchPlayers;
+  if (filtroSquadra && filtroSquadra !== 'tutto') {
+    matchPlayers = await sql`
+      SELECT squadra 
+      FROM partite_giocatori 
+      WHERE giocatore_id = ${giocatoreId} 
+        AND partita_id = ANY(${partitaIds}) 
+        AND squadra = ${filtroSquadra}
+    `;
+  } else {
+    matchPlayers = await sql`
+      SELECT squadra 
+      FROM partite_giocatori 
+      WHERE giocatore_id = ${giocatoreId} 
+        AND partita_id = ANY(${partitaIds})
+    `;
+  }
+
+  const presenze = matchPlayers ? matchPlayers.length : 0;
+
+  const golEvents = await sql`
+    SELECT squadra FROM partita_eventi 
+    WHERE giocatore_id = ${giocatoreId} AND partita_id = ANY(${partitaIds}) AND (is_autogol IS NOT TRUE)
+  `;
+  const assistEvents = await sql`
+    SELECT squadra FROM partita_eventi 
+    WHERE assist_man_id = ${giocatoreId} AND partita_id = ANY(${partitaIds})
+  `;
+
+  let gol = 0;
+  let assist = 0;
+
+  if (filtroSquadra && filtroSquadra !== 'tutto') {
+    gol = golEvents.filter((e) => e.squadra === filtroSquadra).length;
+    assist = assistEvents.filter((e) => e.squadra === filtroSquadra).length;
+  } else {
+    gol = golEvents.length;
+    assist = assistEvents.length;
+  }
+
+  return { gol, assist, presenze };
 }
 */
