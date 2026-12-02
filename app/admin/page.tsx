@@ -265,7 +265,7 @@ export default function AdminPage() {
       if (data.stagione_id) seasonsToRefresh.add(data.stagione_id);
       if (previousMatch?.stagione_id) seasonsToRefresh.add(previousMatch.stagione_id);
 
-      for (const sId of seasonsToRefresh) {
+      for (const sId of Array.from(seasonsToRefresh)) {
         await refreshPersonalStatsForSeason(sId);
       }
 
