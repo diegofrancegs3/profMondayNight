@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getPlayerStats } from '@/app/actions/matches';
+import { getPersonalStatsFromTable } from '@/app/actions/matches';
 import { X, Goal, Award, Footprints, RefreshCw } from 'lucide-react';
 
 interface PlayerModalProps {
@@ -46,8 +46,12 @@ export default function PlayerModal({ isOpen, onClose, giocatore, stagioneId }: 
       setLoading(true);
 
       try {
-        const data = await getPlayerStats(giocatore.id, stagioneId, filtroSquadra);
-        setStats(data);
+        const data = await getPersonalStatsFromTable(giocatore.id, stagioneId, filtroSquadra);
+        setStats({
+          gol: data.gol,
+          assist: data.assist,
+          presenze: data.presenze,
+        });
       } catch (err) {
         console.error('Errore durante il caricamento delle statistiche:', err);
       } finally {

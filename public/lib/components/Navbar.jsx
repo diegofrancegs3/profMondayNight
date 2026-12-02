@@ -51,6 +51,7 @@ export function BottomNav() {
   const navItems = [
     {
       href: '/',
+      label: 'Campo',
       icon: (isActive) => (
         <svg
           style={{ width: '24px', height: '24px' }}
@@ -59,17 +60,15 @@ export function BottomNav() {
           strokeWidth={isActive ? '2.5' : '2'}
           viewBox="0 0 24 24"
         >
-          {/* Rettangolo Campo */}
           <rect x="3" y="4" width="18" height="16" rx="2" />
-          {/* Linea di centrocampo */}
           <line x1="12" y1="4" x2="12" y2="20" />
-          {/* Cerchio di centrocampo */}
           <circle cx="12" cy="12" r="3" />
         </svg>
       ),
     },
     {
       href: '/statistiche',
+      label: 'Classifiche',
       icon: (isActive) => (
         <svg
           style={{ width: '24px', height: '24px' }}
@@ -87,7 +86,27 @@ export function BottomNav() {
       ),
     },
     {
+      href: '/giocatore',
+      label: 'Giocatore',
+      icon: (isActive) => (
+        <svg
+          style={{ width: '24px', height: '24px' }}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={isActive ? '2.5' : '2'}
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+          />
+        </svg>
+      ),
+    },
+    {
       href: '/admin',
+      label: 'Admin',
       icon: (isActive) => (
         <svg
           style={{ width: '24px', height: '24px' }}
@@ -121,21 +140,23 @@ export function BottomNav() {
     >
       <div
         style={{
-          maxWidth: '280px',
+          maxWidth: '340px',
           margin: '0 auto',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-around',
           height: '36px',
-          padding: '0 16px',
+          padding: '0 12px',
         }}
       >
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <Link
               key={item.href}
               href={item.href}
+              title={item.label}
+              aria-label={item.label}
               style={{
                 display: 'flex',
                 alignItems: 'center',

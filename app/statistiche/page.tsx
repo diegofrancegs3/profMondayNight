@@ -6,9 +6,13 @@ export const revalidate = 0;
 export const fetchCache = 'force-no-store';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { getSeasonsList, getStatisticsData, getLatestPlayedSeasonId } from '@/app/actions/matches';
-import { Trophy, Calendar, ChevronRight, X, Footprints, Goal, Award, Swords, RefreshCw, AlertCircle } from 'lucide-react';
+import {
+  getSeasonsList,
+  getStatisticsData,
+  getStatisticsRankingFromTable,
+  getLatestPlayedSeasonId,
+} from '@/app/actions/matches';
+import { Trophy, Calendar, Footprints, Swords, RefreshCw } from 'lucide-react';
 import PlayerModal from '../../public/lib/components/PlayerModal';
 
 interface StatGiocatore {
@@ -35,16 +39,13 @@ type TipoClassifica = 'gol' | 'assist' | 'autogol' | 'presenze' | 'squadre';
 type FiltroSquadra = 'tutto' | 'bianchi' | 'neri';
 
 export default function StatistichePage() {
-  const router = useRouter();
   const [tipo, setTipo] = useState<TipoClassifica>('gol');
   const [filtroSquadra, setFiltroSquadra] = useState<FiltroSquadra>('tutto');
-  const [stagioneId, setStagioneId] = useState<string | null>(null);
-  const [stagioneNome, setStagioneNome] = useState<string>('');
+  const [stagioneId, setStagioneId] = useState<string>('');
   const [stagioniDisponibili, setStagioniDisponibili] = useState<Stagione[]>([]);
 
   const [classifica, setClassifica] = useState<StatGiocatore[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 
   const [teamStats, setTeamStats] = useState<TeamStats>({
     vittorieBianchi: 0,
@@ -64,18 +65,16 @@ export default function StatistichePage() {
       if (data && data.length > 0) {
         setStagioniDisponibili(data);
 
-        // Recupera la stagione dell'ultima partita disputata
         const latestPlayedSeasonId = await getLatestPlayedSeasonId();
         const targetSeason = data.find((st) => st.id === latestPlayedSeasonId);
 
         if (targetSeason) {
           setStagioneId(targetSeason.id);
-          setStagioneNome(targetSeason.nome);
         } else {
-          // Fallback alla prima stagione disponibile se non ci sono partite giocate
           setStagioneId(data[0].id);
-          setStagioneNome(data[0].nome);
         }
+      } else {
+        setStagioneId('all');
       }
     }
     loadSeasonsAndDefault();
@@ -86,25 +85,26 @@ export default function StatistichePage() {
     async function loadData() {
       if (!stagioneId) return;
 
-      setLoading(true);
-      const res = await getStatisticsData(stagioneId, tipo, filtroSquadra);
+      const effectiveSeasonId = stagioneId === 'all' ? null : stagioneId;
 
-      setClassifica(res.classifica);
-      setTeamStats(res.teamStats);
+      setLoading(true);
+      if (tipo === 'squadre') {
+        const res = await getStatisticsData(effectiveSeasonId, tipo, filtroSquadra);
+        setClassifica([]);
+        setTeamStats(res.teamStats);
+      } else {
+        const [ranking, teamRes] = await Promise.all([
+          getStatisticsRankingFromTable(effectiveSeasonId, tipo, filtroSquadra),
+          getStatisticsData(effectiveSeasonId, 'squadre', filtroSquadra),
+        ]);
+        setClassifica(ranking);
+        setTeamStats(teamRes.teamStats);
+      }
       setLoading(false);
     }
 
     loadData();
   }, [tipo, stagioneId, filtroSquadra]);
-
-  // Apre il modal e rinfresca la lista stagioni disponibili per prendere eventuali nuove aggiunte
-  const handleOpenFilterModal = async () => {
-    setIsModalOpen(true);
-    const data = await getSeasonsList();
-    if (data && data.length > 0) {
-      setStagioniDisponibili(data);
-    }
-  };
 
   const handleToggleFiltroSquadra = () => {
     setFiltroSquadra((prev) => {
@@ -119,19 +119,6 @@ export default function StatistichePage() {
     setIsPlayerModalOpen(true);
   };
 
-  const handleSelectStagione = (st: Stagione) => {
-    setStagioneId(st.id);
-    setStagioneNome(st.nome);
-    setIsModalOpen(false);
-    router.refresh(); // Pulizia cache router al cambio stagione
-  };
-
-  const handleSelectTipo = (nuovoTipo: TipoClassifica) => {
-    setTipo(nuovoTipo);
-    setIsModalOpen(false);
-    router.refresh(); // Pulizia cache router al cambio tipologia
-  };
-
   const getTitle = () => {
     switch (tipo) {
       case 'gol':
@@ -144,21 +131,6 @@ export default function StatistichePage() {
         return 'Classifica Presenze 🏃';
       case 'squadre':
         return 'Sfida Squadre ⚔️';
-    }
-  };
-
-  const getLabelBadge = () => {
-    switch (tipo) {
-      case 'gol':
-        return 'GOL';
-      case 'assist':
-        return 'ASSIST';
-      case 'autogol':
-        return 'AUTOGOL';
-      case 'presenze':
-        return 'PRESENZE';
-      case 'squadre':
-        return 'SQUADRE';
     }
   };
 
@@ -184,24 +156,62 @@ export default function StatistichePage() {
     : 0;
 
   const filtroInfo = getFiltroSquadraBadge();
+  const modalSeasonId = stagioneId && stagioneId !== 'all' ? stagioneId : null;
 
   return (
-    <div className="space-y-1.5">
-      <div
-        onClick={handleOpenFilterModal}
-        className="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50 transition-colors"
-      >
-        <span className="text-[10px] font-bold tracking-wide uppercase px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 shrink-0 flex items-center gap-1">
-          <Trophy size={11} />
-          {getLabelBadge()}
-        </span>
+    <div className="space-y-2 pb-3">
+      {/* BARRA CONTROLLI: TIPO STATISTICA + STAGIONE */}
+      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs space-y-2.5">
+        <div>
+          <label
+            htmlFor="stat-type-select"
+            className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1"
+          >
+            <Trophy size={13} className="text-slate-600" />
+            <span>Tipo di Statistica</span>
+          </label>
+          <select
+            id="stat-type-select"
+            value={tipo}
+            onChange={(e) => setTipo(e.target.value as TipoClassifica)}
+            className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-slate-400 cursor-pointer"
+          >
+            <option value="gol">Gol</option>
+            <option value="assist">Assist</option>
+            <option value="presenze">Presenze</option>
+            <option value="autogol">Autogol</option>
+            <option value="squadre">Sfida Squadre</option>
+          </select>
+        </div>
 
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-          <span className="flex items-center gap-1">
-            <Calendar size={13} className="text-slate-400" />
-            {stagioneNome || 'Seleziona Stagione'}
-          </span>
-          <ChevronRight size={14} className="text-slate-400" />
+        <div>
+          <label
+            htmlFor="stat-season-select"
+            className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1"
+          >
+            <Calendar size={13} className="text-slate-600" />
+            <span>Stagione</span>
+          </label>
+          <select
+            id="stat-season-select"
+            value={stagioneId}
+            onChange={(e) => setStagioneId(e.target.value)}
+            disabled={!stagioneId}
+            className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-slate-400 cursor-pointer"
+          >
+            {!stagioneId ? (
+              <option value="">Caricamento stagioni...</option>
+            ) : (
+              <>
+                {stagioniDisponibili.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.nome}
+                  </option>
+                ))}
+                <option value="all">Tutte le stagioni (Totale)</option>
+              </>
+            )}
+          </select>
         </div>
       </div>
 
@@ -377,119 +387,6 @@ export default function StatistichePage() {
         </div>
       )}
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl flex flex-col shadow-xl overflow-hidden">
-            <div className="p-3.5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-              <h3 className="font-bold text-slate-800 text-sm">Filtra Statistiche</h3>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="p-4 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                  Tipo di Statistica
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => handleSelectTipo('gol')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
-                      tipo === 'gol'
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Goal size={16} />
-                    Gol
-                  </button>
-
-                  <button
-                    onClick={() => handleSelectTipo('assist')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
-                      tipo === 'assist'
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Award size={16} />
-                    Assist
-                  </button>
-
-                  <button
-                    onClick={() => handleSelectTipo('autogol')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
-                      tipo === 'autogol'
-                        ? 'bg-red-50 border-red-500 text-red-800 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <AlertCircle size={16} className="text-red-500" />
-                    Autogol
-                  </button>
-
-                  <button
-                    onClick={() => handleSelectTipo('presenze')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
-                      tipo === 'presenze'
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Footprints size={16} />
-                    Presenze
-                  </button>
-
-                  <button
-                    onClick={() => handleSelectTipo('squadre')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 col-span-2 transition-all ${
-                      tipo === 'squadre'
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Swords size={16} />
-                    Sfida Squadre
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                  Stagione
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {stagioniDisponibili.map((st) => (
-                    <button
-                      key={st.id}
-                      onClick={() => handleSelectStagione(st)}
-                      className={`py-1.5 px-3 rounded-lg border text-xs font-bold transition-all ${
-                        stagioneId === st.id
-                          ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      {st.nome}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="w-full py-2.5 bg-slate-900 text-white text-xs font-bold rounded-xl shadow-xs hover:bg-slate-800 transition-colors mt-2"
-              >
-                Chiudi
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <PlayerModal
         isOpen={isPlayerModalOpen}
         onClose={() => {
@@ -497,7 +394,7 @@ export default function StatistichePage() {
           setSelectedPlayer(null);
         }}
         giocatore={selectedPlayer}
-        stagioneId={stagioneId}
+        stagioneId={modalSeasonId}
       />
     </div>
   );
