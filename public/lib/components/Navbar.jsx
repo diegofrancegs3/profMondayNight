@@ -7,7 +7,7 @@ export function Header() {
   return (
     <header
       style={{
-        backgroundColor: '#ff00ff',
+        backgroundColor: '#ffffff',
         borderBottom: '1px solid #e2e8f0',
         height: '36px',
         display: 'flex',
